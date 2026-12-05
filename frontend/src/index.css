@@ -1,22 +1,68 @@
 @import "tailwindcss";
 
+@theme {
+  --color-bg-primary: #080F1F;
+  --color-bg-secondary: #101A2D;
+  --color-bg-card: #111C30;
+  --color-bg-elevated: #17243A;
+  --color-accent-primary: #2563EB;
+  --color-accent-sky: #38BDF8;
+  --color-accent-emerald: #10B981;
+  --color-accent-warning: #F59E0B;
+  --color-accent-error: #EF4444;
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+  --color-border-subtle: rgba(148, 163, 184, 0.14);
+}
+
 :root {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  color: #111827;
-  background: #f9fafb;
+  color-scheme: dark;
+  color: #F8FAFC;
+  background-color: #080F1F;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
+html,
+body,
+#root {
   min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  background-color: #080F1F;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080F1F;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
 }

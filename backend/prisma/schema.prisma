@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum AccountType {
+  SAVINGS
+  CHECKING
+}
+
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum CardStatus {
+  ACTIVE
+  BLOCKED
+  EXPIRED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+  REVERSAL
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum LedgerEntryType {
+  DEBIT
+  CREDIT
+}
+
+enum TerminalStatus {
+  ACTIVE
+  MAINTENANCE
+  DISABLED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  firstName    String     @map("first_name") @db.VarChar(100)
+  lastName     String     @map("last_name") @db.VarChar(100)
+  email        String     @unique @db.VarChar(255)
+  phoneNumber  String?    @unique @map("phone_number") @db.VarChar(30)
+  passwordHash String?    @map("password_hash") @db.VarChar(255)
+  role         UserRole   @default(CUSTOMER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  accounts  Account[]
+  sessions  Session[]
+  auditLogs AuditLog[]
+
+  @@index([role, status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Account {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  accountNumber  String        @unique @map("account_number") @db.VarChar(32)
+  accountType    AccountType   @default(CHECKING) @map("account_type")
+  currency       String        @default("USD") @db.VarChar(3)
+  currentBalance BigInt        @default(0) @map("current_balance")
+  status         AccountStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  cards             AtmCard[]
+  transactions      Transaction[]
+  ledgerEntries     LedgerEntry[]
+  sentTransfers     Transfer[]    @relation("SenderAccount")
+  receivedTransfers Transfer[]    @relation("ReceiverAccount")
+
+  @@index([userId])
+  @@index([status])
+  @@index([accountNumber])
+  @@map("accounts")
+}
+
+model AtmCard {
+  id                String     @id @default(uuid()) @db.Uuid
+  accountId         String     @map("account_id") @db.Uuid
+  cardNumberHash    String     @unique @map("card_number_hash") @db.VarChar(128)
+  cardNumberLast4   String     @map("card_number_last4") @db.Char(4)
+  pinHash           String     @map("pin_hash") @db.VarChar(255)
+  expiryMonth       Int        @map("expiry_month") @db.SmallInt
+  expiryYear        Int        @map("expiry_year") @db.SmallInt
+  status            CardStatus @default(ACTIVE)
+  failedPinAttempts Int        @default(0) @map("failed_pin_attempts") @db.SmallInt
+  lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId])
+  @@index([status])
+  @@map("atm_cards")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Transaction {
+  id              String            @id @default(uuid()) @db.Uuid
+  referenceNumber String            @unique @map("reference_number") @db.VarChar(40)
+  accountId       String            @map("account_id") @db.Uuid
+  transactionType TransactionType   @map("transaction_type")
+  amount          BigInt
+  currency        String            @default("USD") @db.VarChar(3)
+  status          TransactionStatus @default(PENDING)
+  description     String?           @db.VarChar(255)
+  idempotencyKey  String?           @unique @map("idempotency_key") @db.VarChar(128)
+  terminalId      String?           @map("terminal_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account       Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  terminal      AtmTerminal?  @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  ledgerEntries LedgerEntry[]
+  transfer      Transfer?
+
+  @@index([accountId, createdAt(sort: Desc)])
+  @@index([transactionType, status])
+  @@index([createdAt(sort: Desc)])
+  @@map("transactions")
+}
+
+model LedgerEntry {
+  id            String          @id @default(uuid()) @db.Uuid
+  transactionId String          @map("transaction_id") @db.Uuid
+  accountId     String          @map("account_id") @db.Uuid
+  entryType     LedgerEntryType @map("entry_type")
+  amount        BigInt
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  account     Account     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([transactionId])
+  @@index([accountId, createdAt(sort: Desc)])
+  @@map("ledger_entries")
+}
+
+model Transfer {
+  id                String   @id @default(uuid()) @db.Uuid
+  transactionId     String   @unique @map("transaction_id") @db.Uuid
+  senderAccountId   String   @map("sender_account_id") @db.Uuid
+  receiverAccountId String   @map("receiver_account_id") @db.Uuid
+  amount            BigInt
+  description       String?  @db.VarChar(255)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction     Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  senderAccount   Account     @relation("SenderAccount", fields: [senderAccountId], references: [id], onDelete: Restrict)
+  receiverAccount Account     @relation("ReceiverAccount", fields: [receiverAccountId], references: [id], onDelete: Restrict)
+
+  @@index([senderAccountId, createdAt(sort: Desc)])
+  @@index([receiverAccountId, createdAt(sort: Desc)])
+  @@map("transfers")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(60)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  userAgent  String?  @map("user_agent") @db.VarChar(512)
+  metadata   Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model AtmTerminal {
+  id           String         @id @default(uuid()) @db.Uuid
+  terminalCode String         @unique @map("terminal_code") @db.VarChar(32)
+  name         String         @db.VarChar(100)
+  location     String         @db.VarChar(255)
+  status       TerminalStatus @default(ACTIVE)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions Transaction[]
+
+  @@index([status])
+  @@map("atm_terminals")
+}
+
+model TransactionLimit {
+  id                         String      @id @default(uuid()) @db.Uuid
+  accountType                AccountType @unique @map("account_type")
+  maxWithdrawalPerTransaction BigInt     @map("max_withdrawal_per_transaction")
+  maxDailyWithdrawal         BigInt      @map("max_daily_withdrawal")
+  maxDailyTransfer           BigInt      @map("max_daily_transfer")
+  maxDepositPerTransaction   BigInt      @map("max_deposit_per_transaction")
+  currency                   String      @default("USD") @db.VarChar(3)
+  createdAt                  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("transaction_limits")
+}

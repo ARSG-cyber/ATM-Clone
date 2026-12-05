@@ -1,0 +1,19 @@
+export const AUTH_CONSTANTS = {
+  SESSION_COOKIE_NAME: 'atm_session',
+  CSRF_COOKIE_NAME: 'atm_csrf',
+  CSRF_HEADER_NAME: 'x-csrf-token',
+  MAX_FAILED_PIN_ATTEMPTS: 5,
+  PIN_LOCK_DURATION_MINUTES: 15,
+  BCRYPT_SALT_ROUNDS: 10,
+} as const;
+
+export const PAGINATION_CONSTANTS = {
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 10,
+  MAX_LIMIT: 100,
+} as const;
+
+export const CURRENCY_CONSTANTS = {
+  DEFAULT_CURRENCY: 'USD',
+  MINOR_UNITS_PER_MAJOR: 100,
+} as const;
